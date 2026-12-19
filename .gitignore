@@ -1,0 +1,18 @@
+# Keep local research data, environments and model artifacts out of Git.
+data/
+outputs/
+checkpoints/
+models/
+.venv/
+.env
+.env.*
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+*.pt
+*.pth
+*.ckpt
+*.h5
+*.keras
+metrics.json
+.pytest_cache/
