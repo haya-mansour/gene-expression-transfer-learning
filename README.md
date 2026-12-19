@@ -1,54 +1,48 @@
-# Transfer Learning for Cancer Classification from Gene Expression
+# Transfer Learning for Cancer Classification
 
-**Haya Mansour · MSc research at HIAST**
+**Haya Mansour · Master's thesis project at HIAST**
 
-Can a model retain its ability to distinguish lung cancer samples after it is adapted to bowel and breast cancer datasets? This repository contains a **new, thesis-inspired implementation** that demonstrates that experimental question. It is not the original thesis code, an implementation of the published T-GEM architecture, or a reproduction of thesis results.
+In my master's thesis, I studied how transfer learning could be used to classify cancer from gene-expression profiles. I started with a lung cancer model, adapted it to colorectal and breast cancer data, and then returned to lung cancer. I wanted to see whether adapting the model to new cancer types changed how well it performed on the original task.
 
-![Thesis experiment sequence](docs/workflow.svg)
+This repository contains a new, AI-assisted implementation of that experimental workflow. You can run it on synthetic data without downloading any patient records. It is not the original thesis code and does not reproduce the thesis results.
 
-## Run the synthetic demo
+![Workflow: lung baseline, colorectal adaptation, breast adaptation, and lung re-evaluation](docs/workflow.svg)
 
-Python 3.12 is recommended. From this folder, run:
+## How it works
 
-```text
-python -m venv .venv
-```
+1. **Train a lung baseline.** A compact PyTorch Transformer learns representations from gene-expression features. XGBoost uses those representations for classification.
+2. **Adapt the model.** Training shifts its focus first to colorectal cancer and then to breast cancer. The initial feature projection and positional embeddings stay frozen during adaptation.
+3. **Re-evaluate on lung cancer.** The pipeline compares the baseline and adapted model on the same held-out lung-vs-rest test set.
 
-Activate the environment on Windows PowerShell with `.venv\Scripts\Activate.ps1`, or on macOS/Linux with `source .venv/bin/activate`. If PowerShell blocks activation, use `.venv\Scripts\python.exe` in place of `python` below.
+## Quick start
 
-```text
+With Python 3.12 installed, open PowerShell in the repository folder and run:
+
+```powershell
 python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
 python experiment.py --demo
 ```
 
-The program prints accuracy, precision, recall, F1-score and ROC-AUC for four stages and saves the aggregate results in `outputs/metrics.json`. Synthetic scores are a software check, not biological evidence. A measured score can decrease after adaptation; the code does not assume improvement.
+The demo generates synthetic expression data and runs the full training and evaluation workflow. It does not download TCGA data.
 
-## Experimental choices in this implementation
+## Evaluation and limitations
 
-1. **Split by patient once.** Use a stratified training and held-out split; all rows from each patient stay together. Fit the feature scaler on training rows only.
-2. **Lung-focused baseline.** Train a small PyTorch Transformer on groups of expression features. All three classes take part, with greater loss weight on lung samples. A temporary neural classifier trains the encoder; XGBoost then learns from its embeddings.
-3. **Bowel and breast adaptation.** Continue from the same encoder, freeze the input projection and positional embeddings, and change the focus to bowel and then breast. Other classes remain in training. Refit XGBoost on the same training patients after each stage. Focus weighting and contiguous feature groups are choices made for this implementation, not verified details of the original project.
-4. **Lung re-test.** Compare lung-vs-rest performance before and after the two adaptations on exactly the same held-out rows. Each ROC-AUC uses the relevant class probability, not hard labels. Other metrics use the three-class prediction converted to target-vs-rest.
+The split is made by patient, so multiple samples from the same patient cannot end up in both training and testing. The feature scaler is fitted on training data only. The pipeline reports accuracy, precision, recall, F1, and ROC-AUC, using predicted probabilities for ROC-AUC.
 
-This is a before/after comparison, not a causal test of whether adaptation helped. A stronger study would add a time-matched no-adaptation control, multiple splits, and an external cohort. Results are per sample, not aggregated per patient. Keep gene columns in a stable order: feature groups depend on column order.
+The synthetic demo is a check that the workflow runs, not evidence that transfer learning improves performance on real data. The Transformer is inspired by T-GEM, but it does not reproduce the published architecture. No clinical conclusions are drawn from this demo.
 
-## Run with a local matrix
+## Repository contents
 
-```text
-python experiment.py --csv data/expression.csv --output outputs/local-metrics.json
-```
+| File | Purpose |
+| --- | --- |
+| [experiment.py](experiment.py) | Data splitting, model training, adaptation, and evaluation |
+| [test_experiment.py](test_experiment.py) | Tests for patient separation, probability-based ROC-AUC, and the CSV workflow |
+| [requirements.txt](requirements.txt) | Python dependencies apart from PyTorch |
+| [docs/workflow.svg](docs/workflow.svg) | Experiment diagram |
 
-Expected input: one row per sample, a `patient_id` column, a `cancer_type` column (`lung`, `bowel`, or `breast`), and at least four numeric `gene_*` columns. Include at least five distinct patients per class. Use an already aligned expression matrix with the same gene columns and comparable expression units across cohorts. This script does not download data, normalize raw sequencing counts, perform batch correction, or establish the thesis sample manifest. Before running a serious comparison, verify the label mapping and how the matrix was built; do not fit preprocessing on the held-out cohort. No patient IDs or row-level predictions are written to the output.
+## Research context and references
 
-## Data references
-
-- Lung: [TCGA-LUAD](https://portal.gdc.cancer.gov/projects/TCGA-LUAD), [TCGA-LUSC](https://portal.gdc.cancer.gov/projects/TCGA-LUSC).
-- Colorectal: [TCGA-COAD](https://portal.gdc.cancer.gov/projects/TCGA-COAD), [TCGA-READ](https://portal.gdc.cancer.gov/projects/TCGA-READ).
-- Breast: [TCGA-BRCA](https://portal.gdc.cancer.gov/projects/TCGA-BRCA).
-
-These are source-project links from the thesis notes, not an exact list of samples used. No data, model weights, report, or historical scores are bundled. Do not commit individual-level research data.
-
-## Method reference
-
-Zhang et al. (2022), [Transformer for Gene Expression Modeling (T-GEM)](https://doi.org/10.3390/cancers14194763). This new implementation was prepared with AI assistance; it does not redistribute the authors' code.
+- **Thesis:** Haya Mansour, *Genome-Based Cancer Prediction Using Transfer Learning and Deep Learning Techniques*, HIAST.
+- **Model inspiration:** [Zhang et al., T-GEM, Cancers (2022)](https://doi.org/10.3390/cancers14194763).
+- **Cohorts referenced in the thesis:** [TCGA-LUAD](https://portal.gdc.cancer.gov/projects/TCGA-LUAD), [TCGA-LUSC](https://portal.gdc.cancer.gov/projects/TCGA-LUSC), [TCGA-COAD](https://portal.gdc.cancer.gov/projects/TCGA-COAD), [TCGA-READ](https://portal.gdc.cancer.gov/projects/TCGA-READ), and [TCGA-BRCA](https://portal.gdc.cancer.gov/projects/TCGA-BRCA).
